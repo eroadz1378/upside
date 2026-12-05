@@ -2,19 +2,8 @@ name: Build and publish picks
 
 on:
   schedule:
-    - cron: "37 12 * * 1-5"   # weekdays before the open (7:37 ET in winter)
-     - cron: "23 13 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-      - cron: "23 14 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-       - cron: "23 15 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-        - cron: "23 16 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-         - cron: "23 17 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-          - cron: "23 18 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-           - cron: "23 19 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-            - cron: "23 20 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-      - cron: "23 21 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-    - cron: "23 21 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-     - cron: "23 21 * * 1-5"   # weekdays after the close (4:23 ET in winter)
-  workflow_dispatch:           # "Run workflow" button for a manual refresh
+    - cron: "7,22,37,52 * * * *"   # every 15 minutes, every day (off the :00 rush)
+  workflow_dispatch:             # "Run workflow" button for a manual refresh
 
 permissions:
   contents: read
