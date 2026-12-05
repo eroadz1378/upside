@@ -2,7 +2,7 @@ name: Build and publish picks
 
 on:
   schedule:
-    - cron: "37 12 * * 1-5"   # weekdays before the open (7:37 ET in winter
+    - cron: "37 12 * * 1-5"   # weekdays before the open (7:37 ET in winter)
      - cron: "23 13 * * 1-5"   # weekdays after the close (4:23 ET in winter)
       - cron: "23 14 * * 1-5"   # weekdays after the close (4:23 ET in winter)
        - cron: "23 15 * * 1-5"   # weekdays after the close (4:23 ET in winter)
