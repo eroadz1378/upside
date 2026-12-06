@@ -132,9 +132,9 @@ h2{font:700 18px "Space Grotesk",sans-serif;margin:22px 0 10px;letter-spacing:-.
   </header>
   <p class="sample" id="sample">Sample data for the prototype — not live prices, not investment advice.</p>
   <form class="search" id="search" role="search" autocomplete="off">
-    <label for="q" class="sr">Ticker symbol</label>
+    <label for="q" class="sr">Ticker symbol or company name</label>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8aa39a" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input id="q" name="q" placeholder="Look up any ticker" maxlength="10" autocapitalize="characters" autocorrect="off" spellcheck="false" list="tks" enterkeyhint="search">
+    <input id="q" name="q" placeholder="Ticker or company, e.g. Tesla" maxlength="40" autocapitalize="off" autocorrect="off" spellcheck="false" list="tks" enterkeyhint="search">
     <button type="submit">Go</button>
   </form>
   <datalist id="tks"></datalist>
@@ -418,8 +418,71 @@ const say=(t,busy)=>{$("msg").textContent=t;$("msg").className="msg"+(busy?" bus
 async function getStocks(){
  if(stocks)return stocks;
  try{const r=await fetch(BASE+"stocks.json",{cache:"no-store"});stocks=r.ok?(await r.json()).stocks||{}:{}}catch(e){stocks={}}
- $("tks").innerHTML=Object.keys(stocks).sort().map(t=>`<option value="${esc(t)}">`).join("");
+ fillList();
  return stocks;
+}
+// ---------- Company-name search ----------
+// Names come from the scan list (live) or the sample picks (preview), plus
+// these nicknames and popular companies outside the scan. A name outside the
+// scan resolves to its ticker, which then goes to the on-demand lookup.
+// Format: [ticker, display name, ...other names people type]
+const ALIAS=[
+ ["GOOGL","Alphabet","google"],["META","Meta Platforms","facebook","instagram"],["AMZN","Amazon","amazon com"],
+ ["JPM","JPMorgan Chase","jp morgan","chase"],["KO","Coca-Cola","coke"],["PEP","PepsiCo","pepsi"],["XOM","Exxon Mobil","exxon","exxonmobil"],
+ ["LLY","Eli Lilly","lilly"],["UNH","UnitedHealth","united health","unitedhealth group"],["PG","Procter & Gamble","procter","p and g"],
+ ["JNJ","Johnson & Johnson","j and j"],["TMO","Thermo Fisher","thermo fisher scientific"],["GE","GE Aerospace","general electric"],
+ ["RTX","RTX","raytheon"],["DE","Deere","john deere"],["AXP","American Express","amex"],["GS","Goldman Sachs","goldman"],
+ ["UPS","UPS","united parcel service"],["DIS","Disney","walt disney"],["MU","Micron","micron technology"],["NVDA","Nvidia"],
+ ["BRK.B","Berkshire Hathaway","berkshire"],["F","Ford","ford motor"],["GM","General Motors"],["GME","GameStop"],["AMC","AMC Entertainment"],
+ ["COIN","Coinbase"],["HOOD","Robinhood"],["PYPL","PayPal"],["XYZ","Block","square"],["SPOT","Spotify"],["SNOW","Snowflake"],
+ ["ABNB","Airbnb"],["DASH","DoorDash"],["RIVN","Rivian"],["LCID","Lucid","lucid motors"],["NIO","NIO"],["BABA","Alibaba"],
+ ["TSM","Taiwan Semiconductor","tsmc"],["ASML","ASML"],["ARM","Arm Holdings","arm"],["SMCI","Super Micro Computer","supermicro","super micro"],
+ ["DELL","Dell","dell technologies"],["HPQ","HP"],["VZ","Verizon"],["T","AT&T","att"],["TMUS","T-Mobile","tmobile"],["CMCSA","Comcast"],
+ ["TGT","Target"],["LOW","Lowe's"],["CMG","Chipotle"],["WFC","Wells Fargo"],["C","Citigroup","citi","citibank"],["SCHW","Charles Schwab","schwab"],
+ ["BLK","BlackRock"],["MRNA","Moderna"],["BMY","Bristol-Myers Squibb","bristol myers"],["NVO","Novo Nordisk"],["CVS","CVS Health"],
+ ["LMT","Lockheed Martin"],["NOC","Northrop Grumman"],["GD","General Dynamics"],["MMM","3M"],["DAL","Delta Air Lines","delta"],
+ ["AAL","American Airlines"],["UAL","United Airlines"],["LUV","Southwest Airlines","southwest"],["CCL","Carnival"],["MAR","Marriott"],
+ ["BKNG","Booking Holdings","booking com","priceline"],["EXPE","Expedia"],["ZM","Zoom","zoom video"],["ROKU","Roku"],["SNAP","Snap","snapchat"],
+ ["PINS","Pinterest"],["RDDT","Reddit"],["RBLX","Roblox"],["SOFI","SoFi"],["MSTR","Strategy","microstrategy"],["TXN","Texas Instruments"],
+ ["AMAT","Applied Materials"],["LRCX","Lam Research"],["MRVL","Marvell","marvell technology"],["COP","ConocoPhillips"],["OXY","Occidental Petroleum","occidental"],
+ ["NEE","NextEra Energy","nextera"],["DUK","Duke Energy"],["PM","Philip Morris"],["MO","Altria"],["CL","Colgate-Palmolive","colgate"],
+ ["KHC","Kraft Heinz"],["MDLZ","Mondelez"],["HSY","Hershey"],["LULU","Lululemon"]
+];
+const norm=s=>String(s||"").toLowerCase().replace(/['’]/g,"").replace(/&/g," and ").replace(/\.com\b/g,"")
+ .replace(/[^a-z0-9]+/g," ").replace(/\b(the|inc|incorporated|corp|corporation|co|company|ltd|plc|holdings?|group|class [ab])\b/g," ")
+ .replace(/\s+/g," ").trim();
+function nameIndex(){
+ const out=[],add=(tk,nm,alias)=>{const key=norm(alias||nm);if(tk&&key)out.push({key,t:tk,nm:nm||tk})};
+ if(live&&stocks)for(const[tk,v]of Object.entries(stocks))add(tk,(v.day||v.week||v.month||{}).nm);
+ else for(const h of Object.values(H)){add(h.tk,h.nm);(h.run||[]).forEach(r=>add(r[0],r[1]))}
+ const have=new Map(out.map(e=>[e.t,e.nm]));
+ for(const[tk,nm,...al]of ALIAS){const shown=have.get(tk)||nm;add(tk,shown,nm);al.forEach(a=>add(tk,shown,a))}
+ return out;
+}
+function fillList(){
+ const seen=new Set(),opts=[];
+ for(const e of nameIndex()){if(seen.has(e.t))continue;seen.add(e.t);opts.push(e)}
+ opts.sort((a,b)=>a.nm.localeCompare(b.nm));
+ $("tks").innerHTML=opts.map(e=>`<option value="${esc(e.nm)}">${esc(e.t)}</option>`).join("");
+}
+// Turns what was typed into {t: ticker, nm: name}, or null if nothing fits.
+function resolve(raw){
+ const s=String(raw||"").trim().replace(/^\$/,"");if(!s)return null;
+ const up=s.toUpperCase(),idx=nameIndex(),isTk=/^[A-Z][A-Z0-9.\-]{0,9}$/.test(up);
+ const known=idx.find(e=>e.t===up);if(known)return{t:up,nm:known.nm};
+ const q=norm(s);
+ const exact=q&&idx.find(e=>e.key===q);if(exact)return exact;
+ // Typed in capitals and shaped like a ticker: treat it as one (e.g. ROK, not Roku).
+ if(isTk&&s===up&&up.length<=5)return{t:up};
+ if(q.length>=3){
+  let best=null,bs=9;
+  for(const e of idx){
+   const sc=e.key.startsWith(q)?1:(" "+e.key).includes(" "+q)?2:(q.length>=4&&e.key.includes(q))?3:9;
+   if(sc<bs||(sc===bs&&best&&e.key.length<best.key.length)){best=e;bs=sc}
+  }
+  if(best&&bs<9)return best;
+ }
+ return isTk&&!/\s/.test(s)?{t:up}:null;
 }
 let RECENT=[];
 async function loadRecent(){try{RECENT=JSON.parse(await native.get("upside.recent")||"[]")}catch(e){RECENT=[]}drawRecent()}
@@ -435,9 +498,12 @@ function sampleFor(t){
 }
 let seq=0;
 async function search(raw){
- const t=String(raw||"").trim().toUpperCase().replace(/^\$/,"");
- if(!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)){say("Enter a ticker symbol like AAPL or BRK.B.");return}
- const my=++seq;say(`Scoring ${t}…`,true);
+ if(live)await getStocks();
+ const typed=String(raw||"").trim();
+ const res=resolve(typed);
+ if(!res){say(typed?`Couldn't find a company called “${typed}”. Try its ticker symbol, like TSLA.`:"Enter a company name like Tesla or a ticker like TSLA.");return}
+ const t=res.t;
+ const my=++seq;say(`Scoring ${t}${res.nm&&res.nm!==t?" ("+res.nm+")":""}…`,true);
  let data=null;
  if(live){const s=await getStocks();if(s[t])data=s[t]}
  else data=sampleFor(t);
@@ -451,13 +517,14 @@ async function search(raw){
  if(my!==seq)return;
  if(!data){say(live?`${t} isn't on today's scan list, and lookups for other tickers aren't switched on yet (see the setup guide).`:`This preview only has sample data for ${Object.values(H).map(x=>x.tk).join(", ")}. Every ticker works once the app is connected to its live data.`);return}
  L=data;mode="lookup";say("");recent(t);$("q").value="";
- $("looklabel").innerHTML=`Showing <b>${esc(t)}</b>${data.day&&data.day.scanned===false?" · not on the scan list":""}`;
+ const nm=(data.day&&data.day.nm)||res.nm;
+ $("looklabel").innerHTML=`Showing <b>${esc(t)}</b>${nm&&nm!==t?" · "+esc(nm):""}${data.day&&data.day.scanned===false?" · not on the scan list":""}`;
  $("lookbar").hidden=false;route();$("q").blur();
 }
 $("search").addEventListener("submit",e=>{e.preventDefault();search($("q").value)});
 $("recent").addEventListener("click",e=>{const b=e.target.closest("button");if(b)search(b.dataset.t)});
 $("back").addEventListener("click",()=>{mode="picks";L=null;$("lookbar").hidden=true;say("");route()});
-loadRecent();
+loadRecent();fillList();
 
 // ---------- Share a pick ----------
 async function sharePick(d,h){
